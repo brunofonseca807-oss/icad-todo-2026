@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "dgSpecHash": "OkgAvCpLrZ0=",
+  "success": true,
+  "projectFilePath": "C:\\Users\\ruthp\\icad-todo-2026\\_bcrypt_tmp\\HashGen.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\ruthp\\.nuget\\packages\\bcrypt.net-next\\4.2.0\\bcrypt.net-next.4.2.0.nupkg.sha512"
+  ],
+  "logs": []
+}

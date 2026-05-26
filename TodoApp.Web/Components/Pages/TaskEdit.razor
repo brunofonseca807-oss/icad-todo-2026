@@ -1,0 +1,163 @@
+@page "/tasks/edit/{Id:int}"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inherits AuthorizedComponentBase
+
+@inject TaskService TaskService
+
+<PageTitle>Editar Tarefa — ICAD Todo</PageTitle>
+
+<div class="row justify-content-center">
+    <div class="col-12 col-md-8 col-lg-6">
+
+        <div class="d-flex align-items-center gap-2 mb-3">
+            <a href="/tasks" class="btn btn-sm btn-outline-secondary">← Voltar</a>
+            <h4 class="mb-0">Editar Tarefa</h4>
+        </div>
+
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <div class="alert alert-danger">@errorMessage</div>
+        }
+
+        @if (isLoading)
+        {
+            <div class="text-center py-5">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Carregando…</span>
+                </div>
+            </div>
+        }
+        else if (model is not null)
+        {
+            <div class="card shadow-sm">
+                <div class="card-body p-4">
+                    <EditForm Model="model" OnValidSubmit="HandleSubmit">
+                        <DataAnnotationsValidator />
+
+                        <!-- Título -->
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Título <span class="text-danger">*</span></label>
+                            <InputText @bind-Value="model.Title"
+                                       class="form-control"
+                                       placeholder="Título da tarefa" />
+                            <ValidationMessage For="() => model.Title" class="text-danger small" />
+                        </div>
+
+                        <!-- Descrição -->
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Descrição</label>
+                            <InputTextArea @bind-Value="model.Description"
+                                           class="form-control"
+                                           rows="3" />
+                        </div>
+
+                        <!-- Data de Entrega -->
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Data de Entrega</label>
+                            <InputDate @bind-Value="model.DueDate" class="form-control" />
+                        </div>
+
+                        <!-- Responsável -->
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Responsável</label>
+                            <select class="form-select" disabled>
+                                <option>@AuthService.Username</option>
+                            </select>
+                        </div>
+
+                        <!-- Dificuldade -->
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Dificuldade</label>
+                            <InputSelect @bind-Value="model.Difficulty" class="form-select">
+                                <option value="1">Fácil</option>
+                                <option value="2">Médio</option>
+                                <option value="3">Difícil</option>
+                            </InputSelect>
+                            <ValidationMessage For="() => model.Difficulty" class="text-danger small" />
+                        </div>
+
+                        <!-- Concluída -->
+                        <div class="mb-4 form-check">
+                            <InputCheckbox @bind-Value="model.IsCompleted" class="form-check-input" id="chkCompleted" />
+                            <label class="form-check-label" for="chkCompleted">Marcar como concluída</label>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary" disabled="@isSaving">
+                                @if (isSaving)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                                }
+                                Salvar Alterações
+                            </button>
+                            <a href="/tasks" class="btn btn-outline-secondary">Cancelar</a>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        }
+
+    </div>
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private TaskRequest? model;
+    private bool   isLoading = true;
+    private bool   isSaving;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!IsReady) return;
+
+        try
+        {
+            var task = await TaskService.GetTaskAsync(Id);
+            if (task is null)
+            {
+                errorMessage = "Tarefa não encontrada.";
+                return;
+            }
+
+            model = new TaskRequest
+            {
+                Title       = task.Title,
+                Description = task.Description,
+                DueDate     = task.DueDate,
+                Difficulty  = task.Difficulty,
+                IsCompleted = task.IsCompleted
+            };
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Erro ao carregar tarefa: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task HandleSubmit()
+    {
+        if (model is null) return;
+
+        isSaving     = true;
+        errorMessage = null;
+        try
+        {
+            await TaskService.UpdateTaskAsync(Id, model);
+            Nav.NavigateTo("/tasks");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Erro ao salvar: {ex.Message}";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+}

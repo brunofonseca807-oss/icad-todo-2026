@@ -1,0 +1,63 @@
+@implements IDisposable
+@inject AuthService AuthService
+@inject NavigationManager Nav
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm">
+    <div class="container-fluid">
+        <a class="navbar-brand fw-bold fs-4" href="/">
+            ICAD Todo
+        </a>
+
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
+                data-bs-target="#navbarMain">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="navbarMain">
+            @if (AuthService.IsAuthenticated)
+            {
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                    <li class="nav-item">
+                        <a class="nav-link" href="/tasks">
+                            Lista de Tarefas
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/tasks/new">
+                            Adicionar Nova Tarefa
+                        </a>
+                    </li>
+                </ul>
+
+                <div class="d-flex align-items-center gap-3">
+                    <span class="text-light small">
+                        Olá, <strong>@AuthService.Username</strong>
+                    </span>
+                    <button class="btn btn-danger btn-sm" @onclick="Logout">
+                        Logout
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+</nav>
+
+@code {
+    protected override void OnInitialized()
+    {
+        AuthService.StateChanged += OnStateChanged;
+    }
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    private void Logout()
+    {
+        AuthService.Logout();
+        Nav.NavigateTo("/login");
+    }
+
+    public void Dispose()
+    {
+        AuthService.StateChanged -= OnStateChanged;
+    }
+}

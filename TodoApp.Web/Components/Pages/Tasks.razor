@@ -1,0 +1,177 @@
+@page "/tasks"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inherits AuthorizedComponentBase
+
+@inject TaskService TaskService
+
+<PageTitle>Tarefas — ICAD Todo</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Minhas Tarefas</h4>
+    <a href="/tasks/new" class="btn btn-primary btn-sm">+ Nova Tarefa</a>
+</div>
+
+<!-- Busca -->
+<div class="input-group mb-4" style="max-width: 480px;">
+    <input type="text" class="form-control" placeholder="Buscar por título ou descrição…"
+           @bind="searchTerm" @bind:event="oninput" @onkeyup="OnSearchKey" />
+    <button class="btn btn-outline-secondary" @onclick="Search">Buscar</button>
+</div>
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+@if (isLoading)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Carregando…</span>
+        </div>
+    </div>
+}
+else if (tasks.Count == 0)
+{
+    <div class="alert alert-info">Nenhuma tarefa encontrada.</div>
+}
+else
+{
+    <div class="accordion shadow-sm" id="tasksAccordion">
+        @foreach (var task in tasks)
+        {
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button @(task.IsCompleted ? "collapsed" : "") py-2"
+                            type="button"
+                            data-bs-toggle="collapse"
+                            data-bs-target="#task-@task.Id"
+                            aria-expanded="@(!task.IsCompleted)">
+
+                        <div class="d-flex align-items-center gap-2 w-100 pe-2">
+                            <!-- Checkbox de conclusão -->
+                            <input type="checkbox"
+                                   class="form-check-input flex-shrink-0 mt-0"
+                                   checked="@task.IsCompleted"
+                                   @onclick:stopPropagation="true"
+                                   @onchange="() => ToggleComplete(task)" />
+
+                            <!-- Título -->
+                            <span class="@(task.IsCompleted ? "text-decoration-line-through text-muted" : "fw-semibold")">
+                                @task.Title
+                            </span>
+
+                            <!-- Badge de dificuldade -->
+                            <span class="badge @DifficultyClass(task.Difficulty) ms-1">
+                                @task.DifficultyLabel
+                            </span>
+
+                            <!-- Prazo (à direita) -->
+                            @if (task.DueDate.HasValue)
+                            {
+                                <small class="text-muted ms-auto me-2 flex-shrink-0">
+                                    @task.DueDate.Value.ToString("dd/MM/yyyy")
+                                </small>
+                            }
+                        </div>
+                    </button>
+                </h2>
+
+                <div id="task-@task.Id"
+                     class="accordion-collapse collapse @(task.IsCompleted ? "" : "show")">
+                    <div class="accordion-body py-2">
+                        @if (!string.IsNullOrWhiteSpace(task.Description))
+                        {
+                            <p class="mb-3 text-muted">@task.Description</p>
+                        }
+
+                        <div class="d-flex gap-2">
+                            <a href="/tasks/edit/@task.Id" class="btn btn-sm btn-outline-primary">
+                                Editar
+                            </a>
+                            <button class="btn btn-sm btn-outline-danger"
+                                    @onclick="() => DeleteTask(task.Id)">
+                                Deletar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private List<TaskResponse> tasks = [];
+    private string searchTerm  = string.Empty;
+    private bool   isLoading   = true;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!IsReady) return;
+        await LoadTasks();
+    }
+
+    private async Task LoadTasks(string? search = null)
+    {
+        isLoading    = true;
+        errorMessage = null;
+        try
+        {
+            tasks = await TaskService.GetTasksAsync(search);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Erro ao carregar tarefas: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task Search() =>
+        await LoadTasks(string.IsNullOrWhiteSpace(searchTerm) ? null : searchTerm);
+
+    private async Task OnSearchKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await Search();
+    }
+
+    private async Task ToggleComplete(TaskResponse task)
+    {
+        var req = new TaskRequest
+        {
+            Title       = task.Title,
+            Description = task.Description,
+            DueDate     = task.DueDate,
+            Difficulty  = task.Difficulty,
+            IsCompleted = !task.IsCompleted
+        };
+        try { await TaskService.UpdateTaskAsync(task.Id, req); }
+        catch { /* ignora erro de toggle — reload vai reflectir estado real */ }
+        await LoadTasks(string.IsNullOrWhiteSpace(searchTerm) ? null : searchTerm);
+    }
+
+    private async Task DeleteTask(int id)
+    {
+        try
+        {
+            await TaskService.DeleteTaskAsync(id);
+            tasks.RemoveAll(t => t.Id == id);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Erro ao deletar: {ex.Message}";
+        }
+    }
+
+    private static string DifficultyClass(byte d) => d switch
+    {
+        1 => "bg-success",
+        2 => "bg-warning text-dark",
+        3 => "bg-danger",
+        _ => "bg-secondary"
+    };
+}

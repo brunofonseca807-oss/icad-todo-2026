@@ -1,0 +1,114 @@
+@page "/login"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@layout LoginLayout
+
+@inject AuthService AuthService
+@inject NavigationManager Nav
+@inject IHttpClientFactory HttpClientFactory
+
+<PageTitle>Login — ICAD Todo</PageTitle>
+
+<div class="container d-flex justify-content-center w-100">
+    <div class="col-12 col-sm-8 col-md-5 col-lg-4">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h3 class="card-title text-center fw-bold mb-1">ICAD Todo</h3>
+                <p class="text-center text-muted small mb-4">Faça login para continuar</p>
+
+                @if (!string.IsNullOrEmpty(errorMessage))
+                {
+                    <div class="alert alert-danger py-2">@errorMessage</div>
+                }
+
+                <EditForm Model="model" OnValidSubmit="HandleLogin">
+                    <DataAnnotationsValidator />
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Usuário</label>
+                        <InputText @bind-Value="model.Username"
+                                   class="form-control"
+                                   placeholder="Digite seu usuário"
+                                   autocomplete="username" />
+                        <ValidationMessage For="() => model.Username" class="text-danger small" />
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold">Senha</label>
+                        <InputText @bind-Value="model.Password"
+                                   type="password"
+                                   class="form-control"
+                                   placeholder="Digite sua senha"
+                                   autocomplete="current-password" />
+                        <ValidationMessage For="() => model.Password" class="text-danger small" />
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100" disabled="@isLoading">
+                        @if (isLoading)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                        }
+                        Entrar
+                    </button>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private LoginModel model = new();
+    private string? errorMessage;
+    private bool isLoading;
+
+    protected override void OnInitialized()
+    {
+        if (AuthService.IsAuthenticated)
+            Nav.NavigateTo("/tasks", replace: true);
+    }
+
+    private async Task HandleLogin()
+    {
+        isLoading     = true;
+        errorMessage  = null;
+
+        try
+        {
+            var http     = HttpClientFactory.CreateClient("ApiClient");
+            var request  = new LoginRequest(model.Username, model.Password);
+            var response = await http.PostAsJsonAsync("api/auth/login", request);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                errorMessage = "Usuário ou senha inválidos.";
+                return;
+            }
+
+            var result = await response.Content.ReadFromJsonAsync<LoginResponse>();
+            if (result is null)
+            {
+                errorMessage = "Erro inesperado ao autenticar.";
+                return;
+            }
+
+            AuthService.Login(result.Token, result.Username);
+            Nav.NavigateTo("/tasks");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Erro ao conectar à API: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private class LoginModel
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Informe o usuário.")]
+        public string Username { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Informe a senha.")]
+        public string Password { get; set; } = string.Empty;
+    }
+}

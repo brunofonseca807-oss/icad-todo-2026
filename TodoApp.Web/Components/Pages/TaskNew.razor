@@ -1,0 +1,112 @@
+@page "/tasks/new"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inherits AuthorizedComponentBase
+
+@inject TaskService TaskService
+
+<PageTitle>Nova Tarefa — ICAD Todo</PageTitle>
+
+<div class="row justify-content-center">
+    <div class="col-12 col-md-8 col-lg-6">
+
+        <div class="d-flex align-items-center gap-2 mb-3">
+            <a href="/tasks" class="btn btn-sm btn-outline-secondary">← Voltar</a>
+            <h4 class="mb-0">Adicionar Nova Tarefa</h4>
+        </div>
+
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <div class="alert alert-danger">@errorMessage</div>
+        }
+
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <EditForm Model="model" OnValidSubmit="HandleSubmit">
+                    <DataAnnotationsValidator />
+
+                    <!-- Título -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Título <span class="text-danger">*</span></label>
+                        <InputText @bind-Value="model.Title"
+                                   class="form-control"
+                                   placeholder="Ex: Revisar documentação" />
+                        <ValidationMessage For="() => model.Title" class="text-danger small" />
+                    </div>
+
+                    <!-- Descrição -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Descrição</label>
+                        <InputTextArea @bind-Value="model.Description"
+                                       class="form-control"
+                                       rows="3"
+                                       placeholder="Detalhes sobre a tarefa…" />
+                    </div>
+
+                    <!-- Data de Entrega -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Data de Entrega</label>
+                        <InputDate @bind-Value="model.DueDate"
+                                   class="form-control" />
+                    </div>
+
+                    <!-- Responsável (sempre o usuário logado) -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Responsável</label>
+                        <select class="form-select" disabled>
+                            <option>@AuthService.Username</option>
+                        </select>
+                        <div class="form-text">A tarefa é atribuída ao usuário logado.</div>
+                    </div>
+
+                    <!-- Dificuldade -->
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold">Dificuldade</label>
+                        <InputSelect @bind-Value="model.Difficulty" class="form-select">
+                            <option value="1">Fácil</option>
+                            <option value="2">Médio</option>
+                            <option value="3">Difícil</option>
+                        </InputSelect>
+                        <ValidationMessage For="() => model.Difficulty" class="text-danger small" />
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary" disabled="@isLoading">
+                            @if (isLoading)
+                            {
+                                <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                            }
+                            Salvar
+                        </button>
+                        <a href="/tasks" class="btn btn-outline-secondary">Cancelar</a>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+@code {
+    private TaskRequest model = new() { Difficulty = 1 };
+    private bool   isLoading;
+    private string? errorMessage;
+
+    private async Task HandleSubmit()
+    {
+        isLoading    = true;
+        errorMessage = null;
+        try
+        {
+            await TaskService.CreateTaskAsync(model);
+            Nav.NavigateTo("/tasks");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Erro ao criar tarefa: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}
